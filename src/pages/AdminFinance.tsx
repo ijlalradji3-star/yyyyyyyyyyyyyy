@@ -1,0 +1,21 @@
+import { useCallback, useEffect, useState } from 'react';
+import { apiFetch } from '../lib/api';
+import { useToast } from '../contexts/ToastContext';
+
+type Payment = { id: string; user_id: string; amount: number; method: string; target: string; status: string; validation: string; transaction_reference: string; proof_url?: string; created_at: string };
+export default function AdminFinance() {
+  const { push } = useToast();
+  const [items, setItems] = useState<Payment[]>([]);
+  const [busy, setBusy] = useState('');
+  const [addresses, setAddresses] = useState({ crypto_usdt_trc20_address: '', crypto_usdt_erc20_address: '', crypto_btc_address: '' });
+  const load = useCallback(async () => { try { const [r, s] = await Promise.all([apiFetch<{ payments: Payment[] }>('/api/payments'), apiFetch<Record<string, string>>('/api/settings')]); setItems(r.payments || []); setAddresses({ crypto_usdt_trc20_address: s.crypto_usdt_trc20_address || '', crypto_usdt_erc20_address: s.crypto_usdt_erc20_address || '', crypto_btc_address: s.crypto_btc_address || '' }); } catch (e) { push(e instanceof Error ? e.message : 'Chargement impossible', 'error'); } }, [push]);
+  useEffect(() => { void load(); }, [load]);
+  const saveAddresses = async () => { setBusy('addresses'); try { await apiFetch('/api/settings', { method: 'PUT', body: JSON.stringify({ settings: addresses }) }); push('Adresses de réception enregistrées.', 'success'); } catch (e) { push(e instanceof Error ? e.message : 'Enregistrement impossible', 'error'); } finally { setBusy(''); } };
+  const decide = async (id: string, status: 'accepted' | 'declined') => {
+    setBusy(id);
+    try { await apiFetch(`/api/payments/${id}`, { method: 'PATCH', body: JSON.stringify({ status, validation: status === 'accepted' ? 'valid' : 'invalid' }) }); push(status === 'accepted' ? 'Paiement accepté.' : 'Paiement refusé.', 'success'); await load(); }
+    catch (e) { push(e instanceof Error ? e.message : 'Opération impossible', 'error'); }
+    finally { setBusy(''); }
+  };
+  return <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6"><h1 className="section-title">Gestion financière</h1><p className="mt-2 text-sm text-muted">Vérifie les transactions crypto avant de créditer les portefeuilles.</p><div className="card mt-6 p-5"><h2 className="font-semibold">Adresses de réception crypto</h2><p className="mt-1 text-xs text-muted">Renseigne uniquement les adresses publiques de réception que les utilisateurs verront. Vérifie le réseau avant d'enregistrer.</p><div className="mt-4 grid gap-3 md:grid-cols-3">{([['crypto_usdt_trc20_address','USDT — TRC20'],['crypto_usdt_erc20_address','USDT — ERC20'],['crypto_btc_address','Bitcoin']] as const).map(([key,label]) => <label key={key} className="text-sm">{label}<input className="input mt-1 w-full" value={addresses[key]} onChange={e => setAddresses(a => ({...a,[key]:e.target.value}))} /></label>)}</div><button disabled={!!busy} onClick={saveAddresses} className="btn-primary mt-4">Enregistrer les adresses</button></div><div className="card mt-6 overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="text-muted"><tr><th className="p-3">Date</th><th className="p-3">Utilisateur</th><th className="p-3">Type</th><th className="p-3">Montant</th><th className="p-3">Référence</th><th className="p-3">Statut</th><th className="p-3">Action</th></tr></thead><tbody>{items.map(p => <tr key={p.id} className="border-t border-line"><td className="p-3">{new Date(p.created_at).toLocaleString()}</td><td className="p-3 font-mono text-xs">{p.user_id.slice(0, 8)}…</td><td className="p-3">{p.target} / {p.method}</td><td className="p-3">${Number(p.amount).toFixed(2)}</td><td className="max-w-48 break-all p-3 font-mono text-xs">{p.transaction_reference || '—'}</td><td className="p-3">{p.status}</td><td className="p-3">{p.status === 'pending' ? <div className="flex gap-2"><button disabled={!!busy} onClick={() => decide(p.id, 'accepted')} className="btn-primary px-3 py-1">Valider</button><button disabled={!!busy} onClick={() => decide(p.id, 'declined')} className="btn-ghost px-3 py-1">Refuser</button></div> : 'Traité'}</td></tr>)}{!items.length && <tr><td className="p-4 text-muted" colSpan={7}>Aucune transaction enregistrée.</td></tr>}</tbody></table></div></section>;
+}
