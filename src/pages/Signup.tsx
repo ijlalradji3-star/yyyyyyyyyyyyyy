@@ -19,6 +19,18 @@ export default function Signup() {
 
   if (!loading && user) return <Navigate to="/" replace />;
 
+  const googleSignIn = async () => {
+    setError('');
+    setBusy(true);
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Connexion Google impossible.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError('');
@@ -35,7 +47,7 @@ export default function Signup() {
       const { data, error: signUpError } = await supabase.auth.signUp({
         email: email.trim(),
         password,
-        options: { data: { full_name: fullName.trim(), username: username.trim() } },
+        options: { emailRedirectTo: `${window.location.origin}/`, data: { full_name: fullName.trim(), username: username.trim() } },
       });
       if (signUpError) throw signUpError;
 
@@ -45,7 +57,7 @@ export default function Signup() {
           password,
         });
         if (signInError) {
-          push('Compte créé. Connectez-vous pour continuer.', 'success');
+          push('Vérifiez votre boîte e-mail pour confirmer votre compte, puis connectez-vous.', 'success');
           navigate('/connexion');
           return;
         }
@@ -131,7 +143,7 @@ export default function Signup() {
           <span className="h-px flex-1 bg-line" />
         </div>
 
-        <button type="button" onClick={() => signInWithGoogle('EscortHub')} className="btn-secondary w-full">
+        <button type="button" onClick={googleSignIn} disabled={busy} className="btn-secondary w-full">
           <Rocket size={15} /> S’inscrire avec Google
         </button>
 
