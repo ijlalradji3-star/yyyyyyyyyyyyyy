@@ -13,9 +13,21 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() => new URLSearchParams(window.location.hash.split('?')[1] || '').has('auth_error') ? 'Connexion interrompue ou lien expiré. Réessayez.' : '');
 
   if (!loading && user) return <Navigate to="/" replace />;
+
+  const googleSignIn = async () => {
+    setError('');
+    setBusy(true);
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Connexion Google impossible.');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -92,7 +104,7 @@ export default function Login() {
           <span className="h-px flex-1 bg-line" />
         </div>
 
-        <button type="button" onClick={() => signInWithGoogle('EscortHub')} className="btn-secondary w-full">
+        <button type="button" onClick={googleSignIn} disabled={busy} className="btn-secondary w-full">
           <ShieldCheck size={15} /> Se connecter avec Google
         </button>
 
@@ -103,10 +115,7 @@ export default function Login() {
           </Link>
         </p>
 
-        <div className="mt-5 rounded-xl border border-line bg-panel px-4 py-3 text-xs text-muted">
-          <p className="font-semibold text-body">Compte de démonstration</p>
-          <p className="mt-1">demo@escorthub.com / password123 — accès administrateur inclus.</p>
-        </div>
+
       </div>
     </section>
   );
